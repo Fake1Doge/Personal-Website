@@ -35,8 +35,8 @@ const PROBE_WAYPOINTS = [
 
 const CAMERA_WAYPOINTS = [
   [1.4, 3.2, 70.5],
-  [-1.2, 3.0, -9.5],
-  [7.2, -0.2, -98.5],
+  [-0.9, 3.2, -7.8],
+  [7.4, 0.2, -96.8],
   [-11.5, 5.5, -192.0],
 ];
 
@@ -122,13 +122,131 @@ function directionToYawPitch(dir) {
   return { yaw, pitch };
 }
 
+/**
+ * Builds a lightweight procedural orbital environment map via PMREMGenerator
+ * (deep midnight zenith, cyan-teal planet earthshine horizon, star glints, warm sunrise hotspot).
+ */
+function buildOrbitalEnvironment(THREE, renderer) {
+  if (
+    typeof document === "undefined" ||
+    typeof THREE.PMREMGenerator !== "function"
+  ) {
+    return null;
+  }
+
+  let envCanvasTex = null;
+  let pmremGenerator = null;
+  let envRT = null;
+
+  try {
+    const w = 256;
+    const h = 128;
+    const envCanvas = document.createElement("canvas");
+    envCanvas.width = w;
+    envCanvas.height = h;
+    const ctx = envCanvas.getContext("2d");
+    if (!ctx) return null;
+
+    // Deep midnight zenith → cyan-teal earthshine horizon → oceanic nadir
+    const vGrad = ctx.createLinearGradient(0, 0, 0, h);
+    vGrad.addColorStop(0.0, "#03060f");
+    vGrad.addColorStop(0.28, "#081226");
+    vGrad.addColorStop(0.46, "#164d68");
+    vGrad.addColorStop(0.55, "#34b6cf");
+    vGrad.addColorStop(0.64, "#154963");
+    vGrad.addColorStop(0.82, "#0b1a30");
+    vGrad.addColorStop(1.0, "#060d1b");
+    ctx.fillStyle = vGrad;
+    ctx.fillRect(0, 0, w, h);
+
+    // Secondary cool planet-bounce lobe on opposite azimuth
+    const bounceGrad = ctx.createRadialGradient(
+      w * 0.72,
+      h * 0.6,
+      2,
+      w * 0.72,
+      h * 0.6,
+      w * 0.24
+    );
+    bounceGrad.addColorStop(0.0, "rgba(96, 224, 245, 0.78)");
+    bounceGrad.addColorStop(0.45, "rgba(44, 152, 186, 0.34)");
+    bounceGrad.addColorStop(1.0, "rgba(18, 60, 88, 0.0)");
+    ctx.fillStyle = bounceGrad;
+    ctx.fillRect(0, 0, w, h);
+
+    // Warm amber planetary sunrise hotspot for crisp Kapton gold & titanium glints
+    const sunGrad = ctx.createRadialGradient(
+      w * 0.28,
+      h * 0.35,
+      1,
+      w * 0.28,
+      h * 0.35,
+      w * 0.22
+    );
+    sunGrad.addColorStop(0.0, "rgba(255, 245, 214, 0.96)");
+    sunGrad.addColorStop(0.22, "rgba(255, 194, 102, 0.72)");
+    sunGrad.addColorStop(0.55, "rgba(255, 134, 62, 0.24)");
+    sunGrad.addColorStop(1.0, "rgba(255, 100, 40, 0.0)");
+    ctx.fillStyle = sunGrad;
+    ctx.fillRect(0, 0, w, h);
+
+    // Subtle deterministic star glints across upper hemisphere for foil micro-sparkles
+    let seed = 13379;
+    const rand = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    for (let i = 0; i < 64; i++) {
+      const sx = rand() * w;
+      const sy = rand() * h * 0.5;
+      const sr = rand() > 0.85 ? 1.35 : 0.8;
+      const alpha = 0.28 + rand() * 0.58;
+      ctx.fillStyle =
+        rand() > 0.75
+          ? `rgba(255, 224, 178, ${alpha.toFixed(2)})`
+          : `rgba(218, 242, 255, ${alpha.toFixed(2)})`;
+      ctx.fillRect(sx, sy, sr, sr);
+    }
+
+    envCanvasTex = new THREE.CanvasTexture(envCanvas);
+    envCanvasTex.mapping = THREE.EquirectangularReflectionMapping;
+    if ("SRGBColorSpace" in THREE) {
+      envCanvasTex.colorSpace = THREE.SRGBColorSpace;
+    }
+    envCanvasTex.needsUpdate = true;
+
+    pmremGenerator = new THREE.PMREMGenerator(renderer);
+    if (typeof pmremGenerator.compileEquirectangularShader === "function") {
+      pmremGenerator.compileEquirectangularShader();
+    }
+    envRT = pmremGenerator.fromEquirectangular(envCanvasTex);
+
+    return { envRT, envCanvasTex, pmremGenerator };
+  } catch {
+    try {
+      envRT?.dispose?.();
+      envCanvasTex?.dispose?.();
+      pmremGenerator?.dispose?.();
+    } catch {
+      // Ignore partial PMREM teardown errors
+    }
+    return null;
+  }
+}
+
 function disposeObjectTree(root) {
   const disposedGeometries = new Set();
   const disposedMaterials = new Set();
   const disposedTextures = new Set();
 
   root.traverse((obj) => {
-    if (obj.geometry && !disposedGeometries.has(obj.geometry)) {
+    if (!obj || obj.isLight) return;
+
+    if (
+      obj.geometry &&
+      !disposedGeometries.has(obj.geometry) &&
+      typeof obj.geometry.dispose === "function"
+    ) {
       disposedGeometries.add(obj.geometry);
       obj.geometry.dispose();
     }
@@ -141,7 +259,12 @@ function disposeObjectTree(root) {
       if (!mat || disposedMaterials.has(mat)) continue;
       disposedMaterials.add(mat);
       for (const value of Object.values(mat)) {
-        if (value && value.isTexture && !disposedTextures.has(value)) {
+        if (
+          value &&
+          value.isTexture &&
+          !disposedTextures.has(value) &&
+          typeof value.dispose === "function"
+        ) {
           disposedTextures.add(value);
           value.dispose();
         }
@@ -149,13 +272,20 @@ function disposeObjectTree(root) {
       if (mat.uniforms) {
         for (const uniform of Object.values(mat.uniforms)) {
           const val = uniform && uniform.value;
-          if (val && val.isTexture && !disposedTextures.has(val)) {
+          if (
+            val &&
+            val.isTexture &&
+            !disposedTextures.has(val) &&
+            typeof val.dispose === "function"
+          ) {
             disposedTextures.add(val);
             val.dispose();
           }
         }
       }
-      mat.dispose();
+      if (typeof mat.dispose === "function") {
+        mat.dispose();
+      }
     }
   });
 }
@@ -195,6 +325,31 @@ export async function initOrbitalScene(
   let renderer;
   let visorPass;
   let scene;
+  let envHandle = null;
+
+  const disposeEnv = () => {
+    if (scene) {
+      scene.environment = null;
+    }
+    if (!envHandle) return;
+    const handle = envHandle;
+    envHandle = null;
+    try {
+      handle.envRT?.dispose?.();
+    } catch {
+      // Ignore PMREM teardown errors
+    }
+    try {
+      handle.envCanvasTex?.dispose?.();
+    } catch {
+      // Ignore canvas texture teardown errors
+    }
+    try {
+      handle.pmremGenerator?.dispose?.();
+    } catch {
+      // Ignore generator teardown errors
+    }
+  };
 
   try {
     THREE = await import("three");
@@ -233,6 +388,14 @@ export async function initOrbitalScene(
     renderer.setSize(initSize.width, initSize.height, false);
 
     scene = new THREE.Scene();
+
+    envHandle = buildOrbitalEnvironment(THREE, renderer);
+    if (envHandle?.envRT?.texture) {
+      scene.environment = envHandle.envRT.texture;
+      if ("environmentIntensity" in scene) {
+        scene.environmentIntensity = 0.85;
+      }
+    }
 
     const initAspect = initSize.width / initSize.height;
     const camera = new THREE.PerspectiveCamera(
@@ -585,6 +748,9 @@ export async function initOrbitalScene(
         scene.background.copy(atm.fogColor);
       }
       fog.density = lerp(0.0008, 0.00055, sunrise);
+      if (envHandle?.envRT && "environmentIntensity" in scene) {
+        scene.environmentIntensity = lerp(0.85, 1.25, sunrise);
+      }
 
       // Update procedural scene modules
       skyDome.update(elapsed);
@@ -766,6 +932,7 @@ export async function initOrbitalScene(
         } catch {
           // Ignore teardown errors on lost contexts
         }
+        disposeEnv();
         try {
           if (scene) disposeObjectTree(scene);
         } catch {
@@ -781,6 +948,7 @@ export async function initOrbitalScene(
   } catch (err) {
     try {
       visorPass?.dispose?.();
+      disposeEnv();
       if (scene) disposeObjectTree(scene);
       renderer?.dispose?.();
     } catch {

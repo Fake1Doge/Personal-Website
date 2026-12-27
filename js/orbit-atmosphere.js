@@ -250,9 +250,38 @@ const PLANET_FRAGMENT_SHADER = /* glsl */ `
 
   float trigField(vec3 p) {
     float a = sin(p.x * 3.1 + p.z * 2.3) * cos(p.y * 4.2 - p.x * 1.9);
-    float b = 0.55 * sin(p.z * 6.4 - p.y * 3.7 + 1.1) * cos(p.x * 5.1 + p.z * 2.2);
-    float c = 0.28 * sin(p.y * 11.0 + p.x * 8.3 - p.z * 4.5);
-    return (a + b + c) * 0.54 + 0.5;
+    float b = 0.52 * sin(p.z * 6.4 - p.y * 3.7 + 1.1) * cos(p.x * 5.1 + p.z * 2.2);
+    float c = 0.26 * sin(p.y * 11.2 + p.x * 8.4 - p.z * 4.7) * cos(p.x * 7.2 - p.y * 6.1);
+    float d = 0.14 * sin(p.z * 19.5 + p.x * 15.1 + p.y * 13.7);
+    return (a + b + c + d) * 0.50 + 0.5;
+  }
+
+  float ridgeField(vec3 p) {
+    float r1 = 1.0 - abs(sin(p.x * 5.3 + p.y * 4.1 - p.z * 3.7));
+    float r2 = 1.0 - abs(cos(p.z * 9.8 - p.x * 7.2 + p.y * 6.4));
+    return r1 * 0.65 + r2 * 0.35;
+  }
+
+  float sampleClouds(vec3 p, float lonShift) {
+    float cs = cos(lonShift);
+    float sn = sin(lonShift);
+    vec3 cp = vec3(p.x * cs - p.z * sn, p.y, p.x * sn + p.z * cs);
+
+    // Swirling cyclonic eddies distorting latitude cloud bands
+    float swirlAngle = sin(cp.y * 7.5 + cp.x * 2.8) * 0.42 + cos(cp.z * 4.4 - cp.y * 5.2) * 0.28;
+    float sC = cos(swirlAngle);
+    float sS = sin(swirlAngle);
+    vec3 warped = vec3(
+      cp.x * sC - cp.z * sS,
+      cp.y * 2.35 + sin(cp.x * 4.8 + cp.z * 3.9) * 0.16,
+      cp.x * sS + cp.z * sC
+    );
+
+    float eddyBand = exp(-pow(max(abs(sin(p.y * 5.4 + 0.55)), 1e-5), 1.65) * 1.25);
+    float cVal1 = trigField(warped * 2.3 + vec3(0.8, 0.2, 2.3));
+    float cVal2 = trigField(warped * 5.2 + vec3(-1.6, 1.4, 0.5));
+    float raw = cVal1 * 0.54 + cVal2 * 0.24 + eddyBand * 0.34;
+    return smoothstep(0.57, 0.72, raw);
   }
 
   void main() {
@@ -261,73 +290,87 @@ const PLANET_FRAGMENT_SHADER = /* glsl */ `
     vec3 L = normalize(uSunDir + vec3(0.0, 1e-5, 0.0));
     vec3 p = normalize(vLocalPos + vec3(0.0, 1e-5, 0.0));
 
-    // Geometric low-poly style latitude bands & continents (zero extension hazards)
+    // Sharper multi-octave continental coastlines with subtle stylized facet blend
     float absLat = abs(p.y);
-    vec3 qPos = floor(p * 18.0 + 0.5) / 18.0;
-    float contSmooth = trigField(p * 1.65);
-    float contFacet = trigField(qPos * 1.65);
-    float continentNoise = mix(contSmooth, contFacet, 0.42);
-    float isLand = smoothstep(0.51, 0.55, continentNoise) * (1.0 - smoothstep(0.76, 0.88, absLat));
-    float highland = smoothstep(0.65, 0.78, continentNoise) * isLand;
+    vec3 qPos = floor(p * 24.0 + 0.5) / 24.0;
+    float contFine = trigField(p * 1.75 + vec3(0.3, -0.2, 0.5));
+    float contDetail = trigField(p * 4.8 + vec3(1.9, 0.4, -1.1));
+    float contFacet = trigField(qPos * 1.75 + vec3(0.3, -0.2, 0.5));
+    float continentNoise = mix(contFine * 0.76 + contDetail * 0.24, contFacet, 0.28);
 
-    // Subtle geometric ocean depth bands
-    float latBand = sin(p.y * 22.0 + sin(p.x * 3.5 + p.z * 3.0) * 0.45) * 0.5 + 0.5;
-    vec3 deepOcean = vec3(0.032, 0.072, 0.165);
-    vec3 shallowOcean = vec3(0.068, 0.165, 0.285);
-    vec3 oceanCol = mix(deepOcean, shallowOcean, smoothstep(0.35, 0.85, latBand) * 0.65 + smoothstep(0.42, 0.51, continentNoise) * 0.5);
+    float polarLimit = 1.0 - smoothstep(0.75, 0.87, absLat);
+    float isLand = smoothstep(0.505, 0.532, continentNoise) * polarLimit;
+    float shelf = smoothstep(0.455, 0.515, continentNoise) * (1.0 - isLand) * polarLimit;
 
-    // Low-poly terrain hues (muted teal-slate coastal + warm ochre highlands)
-    vec3 landLow = vec3(0.115, 0.245, 0.305);
-    vec3 landHigh = vec3(0.315, 0.285, 0.255);
-    vec3 surfaceCol = mix(oceanCol, mix(landLow, landHigh, highland), isLand);
+    // Mountain ridge elevation shading on continent interiors
+    float ridgeVal = ridgeField(p * 2.8);
+    float highland = smoothstep(0.58, 0.76, continentNoise) * isLand;
+    float peaks = smoothstep(0.68, 0.92, ridgeVal) * smoothstep(0.55, 0.72, continentNoise) * isLand;
+
+    // Richer abyssal ocean + turquoise continental shelves + subtle latitude current bands
+    float latBand = sin(p.y * 24.0 + sin(p.x * 3.8 + p.z * 3.1) * 0.5) * 0.5 + 0.5;
+    vec3 abyssOcean = vec3(0.022, 0.056, 0.140);
+    vec3 midOcean = vec3(0.048, 0.132, 0.245);
+    vec3 shelfCyan = vec3(0.088, 0.275, 0.355);
+    vec3 oceanCol = mix(abyssOcean, midOcean, smoothstep(0.32, 0.86, latBand) * 0.62);
+    oceanCol = mix(oceanCol, shelfCyan, shelf * 0.72);
+
+    // Coastal teal-slate -> temperate moss-slate -> warm ochre highland -> alpine rock peak
+    vec3 coastCol = vec3(0.105, 0.258, 0.292);
+    vec3 interiorCol = vec3(0.168, 0.268, 0.262);
+    vec3 highlandCol = vec3(0.335, 0.278, 0.222);
+    vec3 peakCol = vec3(0.485, 0.448, 0.415);
+
+    vec3 landCol = mix(coastCol, interiorCol, smoothstep(0.52, 0.62, continentNoise));
+    landCol = mix(landCol, highlandCol, highland);
+    landCol = mix(landCol, peakCol, peaks * 0.78);
+    vec3 surfaceCol = mix(oceanCol, landCol, isLand);
 
     // Polar ice caps
-    float polarMask = smoothstep(0.76, 0.86, absLat + (contSmooth - 0.5) * 0.14);
-    vec3 iceCol = vec3(0.62, 0.78, 0.88);
+    float polarMask = smoothstep(0.75, 0.85, absLat + (contFine - 0.5) * 0.15);
+    vec3 iceCol = vec3(0.64, 0.80, 0.90);
     surfaceCol = mix(surfaceCol, iceCol, polarMask);
 
-    // Crisp geometric cloud bands drifting slowly along longitude
+    // Swirling cloud deck + subtle sun-offset cloud shadow cast onto surface beneath
     float lonShift = uTime * 0.008;
-    vec3 cloudP = vec3(
-      p.x * cos(lonShift) - p.z * sin(lonShift),
-      p.y * 2.2,
-      p.x * sin(lonShift) + p.z * cos(lonShift)
-    );
-    float cloudBand = exp(-pow(max(abs(sin(p.y * 5.2 + 0.6)), 1e-5), 1.6) * 1.4);
-    float cloudVal = trigField(cloudP * 2.4 + vec3(0.8, 0.0, 2.3));
-    float clouds = smoothstep(0.56, 0.66, cloudVal * 0.72 + cloudBand * 0.35) * 0.72;
-    vec3 cloudCol = mix(vec3(0.68, 0.82, 0.90), vec3(0.98, 0.84, 0.66), uSunrise * 0.45);
-    surfaceCol = mix(surfaceCol, cloudCol, clouds);
+    float clouds = sampleClouds(p, lonShift) * 0.78;
+    vec3 shadowDir = normalize(L - N * dot(L, N) + vec3(1e-5, 0.0, 0.0));
+    float cloudShadow = sampleClouds(normalize(p + shadowDir * 0.028), lonShift) * (1.0 - clouds * 0.75);
+    surfaceCol *= (1.0 - cloudShadow * 0.34);
 
-    // Terminator & slightly cel-stepped key shading
+    // Blend subtle mountain ridge relief into lighting dot product
     float rawNdotL = dot(N, L);
-    float steppedNdotL = floor(rawNdotL * 6.0) / 6.0;
-    float ndotl = mix(rawNdotL, steppedNdotL, 0.22);
+    float ridgeSlope = (ridgeVal - 0.5) * 0.22 * isLand;
+    float steppedNdotL = floor((rawNdotL + ridgeSlope) * 6.5) / 6.5;
+    float ndotl = mix(rawNdotL + ridgeSlope * 0.65, steppedNdotL, 0.20);
     float dayMask = smoothstep(-0.12, 0.24, ndotl);
     float litIntensity = max(ndotl, 0.0);
+
+    vec3 cloudCol = mix(vec3(0.72, 0.85, 0.92), vec3(1.0, 0.84, 0.66), uSunrise * 0.48);
+    surfaceCol = mix(surfaceCol, cloudCol, clouds);
 
     // Twilight terminator band (glowing cyan-to-amber edge right along ndotl = 0)
     float termCoord = (rawNdotL + 0.02) * 8.5;
     float terminator = exp(-(termCoord * termCoord));
-    vec3 terminatorCol = mix(vec3(0.18, 0.66, 0.88), vec3(1.0, 0.56, 0.26), 0.52 + 0.38 * uSunrise);
+    vec3 terminatorCol = mix(vec3(0.18, 0.68, 0.92), vec3(1.0, 0.56, 0.24), 0.52 + 0.38 * uSunrise);
 
     // Sunlit vs deep eclipsed night-side
     vec3 nightBase = surfaceCol * mix(vec3(0.05, 0.09, 0.17), vec3(0.08, 0.12, 0.22), uSunrise * 0.5);
     nightBase += uAmbientColor * 0.05;
 
     vec3 keyColor = mix(vec3(0.76, 0.90, 1.0), uSunColor, 0.35 + 0.65 * uSunrise);
-    vec3 dayCol = surfaceCol * keyColor * (0.28 + litIntensity * (1.28 + 0.35 * uSunrise));
+    vec3 dayCol = surfaceCol * keyColor * (0.28 + litIntensity * (1.28 + 0.36 * uSunrise));
 
     // Specular glint on oceans
     vec3 H = normalize(L + V);
-    float spec = pow(max(dot(N, H), 1e-5), 28.0) * (1.0 - isLand) * (1.0 - clouds) * dayMask;
-    dayCol += keyColor * spec * 0.42;
+    float spec = pow(max(dot(N, H), 1e-5), 32.0) * (1.0 - isLand) * (1.0 - clouds) * dayMask;
+    dayCol += keyColor * spec * 0.48;
 
     vec3 col = mix(nightBase, dayCol, dayMask);
-    col += terminatorCol * terminator * (0.26 + 0.36 * uSunrise) * (0.65 + 0.35 * clouds);
+    col += terminatorCol * terminator * (0.28 + 0.38 * uSunrise) * (0.65 + 0.35 * clouds);
 
     // Night-side city lights (fine circular amber pinpoints clustered on clear continents only)
-    float nightLand = smoothstep(0.54, 0.59, continentNoise) * (1.0 - smoothstep(0.72, 0.84, absLat));
+    float nightLand = smoothstep(0.535, 0.585, continentNoise) * (1.0 - smoothstep(0.72, 0.84, absLat));
     float nightClear = 1.0 - smoothstep(0.20, 0.55, clouds);
     float nightOnly = smoothstep(-0.06, -0.28, rawNdotL) * nightLand * nightClear * (1.0 - polarMask);
     float latRad = asin(clamp(p.y, -0.9999, 0.9999));
@@ -344,18 +387,36 @@ const PLANET_FRAGMENT_SHADER = /* glsl */ `
     float rJy = hash13(vec3(cellKey, 9.1)) - 0.5;
     vec2 cellPos = vec2(fract(lonScaled) - 0.5, fract(latScaled) - 0.5) - vec2(rJx, rJy) * 0.42;
     float dotDistSq = dot(cellPos, cellPos);
-    float softPinpoint = exp(-dotDistSq * 68.0) * (1.0 - smoothstep(0.18, 0.34, sqrt(dotDistSq)));
+    float softPinpoint = exp(-dotDistSq * 68.0) * (1.0 - smoothstep(0.14, 0.28, sqrt(dotDistSq)));
     float cluster = smoothstep(0.52, 0.72, trigField(p * 10.5 + vec3(2.1, -1.3, 0.7)));
     float cityDensity = smoothstep(0.76, 0.96, rSeed) * cluster;
     vec3 cityCol = mix(vec3(1.0, 0.62, 0.24), vec3(1.0, 0.88, 0.58), hash13(vec3(cellKey, 13.7)));
     col += cityCol * softPinpoint * cityDensity * nightOnly * (1.25 - 0.40 * uSunrise);
+
+    // Delicate shimmering teal-emerald polar aurora ribbons over dark polar hemisphere
+    float auroraNight = smoothstep(0.06, -0.26, rawNdotL);
+    float lonAngle = atan(p.z, p.x);
+    float ribbonWave = sin(lonAngle * 3.0 + uTime * 0.22) * 0.032 + cos(lonAngle * 5.0 - uTime * 0.16) * 0.018;
+    float auroraLatDist = (absLat - (0.785 + ribbonWave)) * 22.0;
+    float auroraLatDist2 = (absLat - (0.742 - ribbonWave * 0.8)) * 26.0;
+    float ribbonA = exp(-(auroraLatDist * auroraLatDist));
+    float ribbonB = exp(-(auroraLatDist2 * auroraLatDist2)) * 0.58;
+    float curtain = 0.52 + 0.48 * sin(lonAngle * 14.0 + uTime * 0.55 + p.y * 8.0)
+                  * cos(lonAngle * 8.0 - uTime * 0.31);
+    float auroraMask = (ribbonA + ribbonB) * smoothstep(0.18, 0.92, curtain) * auroraNight;
+    vec3 auroraEmerald = vec3(0.16, 0.98, 0.68);
+    vec3 auroraCyan = vec3(0.22, 0.74, 1.0);
+    vec3 auroraViolet = vec3(0.56, 0.32, 0.95);
+    vec3 auroraHue = mix(auroraEmerald, auroraCyan, smoothstep(0.0, 0.7, ribbonB));
+    auroraHue = mix(auroraHue, auroraViolet, smoothstep(0.79, 0.85, absLat) * 0.45);
+    col += auroraHue * auroraMask * (0.42 + 0.12 * sin(uTime * 0.9)) * (1.0 - 0.32 * uSunrise);
 
     // Surface Fresnel rim light toward viewer & sun
     float ndotv = clamp(dot(N, V), 0.0, 1.0);
     float fresnel = pow(max(1.0 - ndotv, 1e-5), 3.6);
     float sunSide = smoothstep(-0.35, 0.65, dot(N, L));
     vec3 limbTint = mix(vec3(0.22, 0.82, 1.0), mix(uRimColor, vec3(1.0, 0.72, 0.44), uSunrise * 0.78), sunSide);
-    col += limbTint * fresnel * (0.42 + 0.82 * sunSide * (0.45 + 0.55 * uSunrise));
+    col += limbTint * fresnel * (0.44 + 0.84 * sunSide * (0.45 + 0.55 * uSunrise));
 
     gl_FragColor = vec4(max(col, vec3(0.0)), 1.0);
   }
@@ -449,39 +510,44 @@ const RING_FRAGMENT_SHADER = /* glsl */ `
     float rn = clamp((r - uInnerRadius) / span, 0.0, 1.0);
 
     // Feather inner and outer ring boundaries
-    float edgeMask = smoothstep(0.0, 0.04, rn) * (1.0 - smoothstep(0.95, 1.0, rn));
+    float edgeMask = smoothstep(0.0, 0.032, rn) * (1.0 - smoothstep(0.965, 1.0, rn));
     if (edgeMask <= 0.001) discard;
 
-    // Multi-band concentric density & fine striations
-    float fine1 = sin(rn * 155.0) * 0.5 + 0.5;
-    float fine2 = sin(rn * 68.0 + 1.4) * 0.5 + 0.5;
-    float broad = sin(rn * 19.0 - 0.5) * 0.5 + 0.5;
-    float density = mix(0.28, 1.0, fine1 * 0.35 + fine2 * 0.4 + broad * 0.25);
+    // Fine multi-octave icy ringlets & density waves
+    float rUltra = sin(rn * 310.0 + 0.7) * 0.5 + 0.5;
+    float rFine1 = sin(rn * 172.0) * 0.5 + 0.5;
+    float rFine2 = sin(rn * 74.0 + 1.4) * 0.5 + 0.5;
+    float rBroad = sin(rn * 21.0 - 0.5) * 0.5 + 0.5;
+    float rWave = sin(rn * 44.0 + sin(rn * 11.0) * 1.4) * 0.5 + 0.5;
+    float density = mix(0.24, 1.0, rUltra * 0.16 + rFine1 * 0.28 + rFine2 * 0.28 + rBroad * 0.18 + rWave * 0.10);
 
-    // Inner C-ring fades slightly translucent
-    density *= mix(0.45, 1.0, smoothstep(0.0, 0.22, rn));
+    // Inner C-ring fades gracefully translucent
+    density *= mix(0.38, 1.0, smoothstep(0.0, 0.21, rn));
 
-    // Cassini-style primary gap & Encke-style narrow gap
-    float cassini = 1.0 - 0.88 * (smoothstep(0.565, 0.585, rn) * (1.0 - smoothstep(0.645, 0.668, rn)));
-    float encke = 1.0 - 0.72 * (smoothstep(0.845, 0.855, rn) * (1.0 - smoothstep(0.872, 0.882, rn)));
-    density *= cassini * encke;
+    // Sharper Cassini-style primary gap, Encke gap & delicate outer F-ring arc
+    float cassini = 1.0 - 0.94 * (smoothstep(0.562, 0.574, rn) * (1.0 - smoothstep(0.642, 0.654, rn)));
+    float encke = 1.0 - 0.86 * (smoothstep(0.844, 0.851, rn) * (1.0 - smoothstep(0.870, 0.877, rn)));
+    float fRing = exp(-pow(max(abs(rn - 0.955) * 95.0, 1e-5), 1.6)) * 0.65;
+    density = max(density * cassini * encke, fRing);
 
-    // Palette: ice-silver, cool cyan-teal, dusty slate, warm sunlit amber edge
-    vec3 iceSilver = vec3(0.76, 0.86, 0.94);
-    vec3 iceTeal = vec3(0.32, 0.72, 0.84);
-    vec3 dustSlate = vec3(0.48, 0.54, 0.64);
-    vec3 amberBand = vec3(0.92, 0.72, 0.48);
+    // Palette: luminous ice-silver, cool cyan-teal, dusty slate, warm sunlit amber ringlets
+    vec3 iceSilver = vec3(0.80, 0.89, 0.96);
+    vec3 iceTeal = vec3(0.30, 0.74, 0.88);
+    vec3 dustSlate = vec3(0.46, 0.52, 0.64);
+    vec3 amberBand = vec3(0.96, 0.74, 0.48);
 
-    vec3 bandCol = mix(dustSlate, iceSilver, smoothstep(0.25, 0.78, broad));
-    bandCol = mix(bandCol, iceTeal, smoothstep(0.42, 0.86, fine2) * 0.42);
-    bandCol = mix(bandCol, amberBand, smoothstep(0.70, 0.94, fine1) * (0.14 + 0.36 * uSunrise));
+    vec3 bandCol = mix(dustSlate, iceSilver, smoothstep(0.22, 0.78, rBroad * 0.6 + rFine2 * 0.4));
+    bandCol = mix(bandCol, iceTeal, smoothstep(0.44, 0.88, rFine2) * 0.44);
+    bandCol = mix(bandCol, amberBand, smoothstep(0.68, 0.96, rFine1) * (0.16 + 0.38 * uSunrise));
+    bandCol += vec3(0.18, 0.22, 0.26) * smoothstep(0.75, 0.98, rUltra) * 0.35;
 
-    // Subtle azimuth sparkle
+    // Subtle azimuth sparkle shimmer
     float angle = atan(vLocalPos.y, vLocalPos.x);
-    float micro = 0.92 + 0.08 * sin(angle * 24.0 + rn * 40.0 + uTime * 0.05);
+    float micro = 0.92 + 0.08 * sin(angle * 32.0 + rn * 52.0 + uTime * 0.06);
 
     // Analytical ray-sphere planetary shadow eclipse cast across the ring
     vec3 L = normalize(uSunDir + vec3(0.0, 1e-5, 0.0));
+    vec3 V = normalize(cameraPosition - vWorldPos + vec3(0.0, 1e-5, 0.0));
     vec3 oc = vWorldPos - uPlanetCenter;
     float tProj = dot(-oc, L);
     float distSq = max(dot(oc, oc) - tProj * tProj, 0.0);
@@ -495,15 +561,22 @@ const RING_FRAGMENT_SHADER = /* glsl */ `
       penumbraRim = exp(-(penCoord * penCoord));
     }
 
+    // Backlit icy forward-scattering glow when sunrise peaks behind the rings
+    float fwdScatter = pow(max(dot(-V, L), 1e-5), 4.5);
+    vec3 scatterCol = mix(vec3(0.62, 0.86, 1.0), vec3(1.0, 0.72, 0.42), 0.38 + 0.56 * uSunrise);
+    float litVisibility = 1.0 - inShadow * 0.92;
+
     vec3 lightTint = mix(vec3(0.78, 0.90, 1.0), uSunColor, 0.32 + 0.62 * uSunrise);
-    vec3 litCol = bandCol * lightTint * (0.85 + 0.48 * uSunrise) * micro;
+    vec3 litCol = bandCol * lightTint * (0.86 + 0.48 * uSunrise) * micro;
+    litCol += scatterCol * fwdScatter * (0.25 + 0.95 * uSunrise) * (0.55 + 0.45 * rFine1) * litVisibility;
+
     vec3 umbraCol = bandCol * mix(vec3(0.07, 0.12, 0.22), uAmbientColor, 0.35);
 
     vec3 col = mix(litCol, umbraCol, inShadow * 0.88);
     // Warm sunrise penumbra scatter along the shadow boundary
-    col += mix(uRimColor, vec3(1.0, 0.66, 0.36), 0.55 + 0.35 * uSunrise) * penumbraRim * 0.32;
+    col += mix(uRimColor, vec3(1.0, 0.66, 0.36), 0.55 + 0.35 * uSunrise) * penumbraRim * 0.36;
 
-    float alpha = clamp(density * edgeMask * 0.78, 0.0, 0.88);
+    float alpha = clamp(density * edgeMask * (0.80 + fwdScatter * 0.14 * uSunrise * litVisibility), 0.0, 0.92);
     if (alpha < 0.01) discard;
 
     gl_FragColor = vec4(max(col, vec3(0.0)), alpha);
