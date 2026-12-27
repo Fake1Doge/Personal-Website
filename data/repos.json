@@ -1,12 +1,26 @@
 {
-  "generated_at": "2026-12-27T09:38:00Z",
+  "generated_at": "2026-12-27T11:53:34.112Z",
   "profile": {
     "login": "Fake1Doge",
-    "public_repos": 5,
+    "public_repos": 6,
     "followers": 2,
     "html_url": "https://github.com/Fake1Doge"
   },
   "repos": [
+    {
+      "name": "Personal-Website",
+      "description": "Orbital Drift — Interactive 3D low-poly personal portfolio",
+      "language": "JavaScript",
+      "html_url": "https://github.com/Fake1Doge/Personal-Website",
+      "homepage": "https://fake1doge.github.io/Personal-Website/",
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "fork": false,
+      "archived": false,
+      "topics": [],
+      "pushed_at": "2026-12-27T11:53:12Z",
+      "updated_at": "2026-12-27T11:53:16Z"
+    },
     {
       "name": "agy-quota-tray",
       "description": "Lightweight Windows system tray monitor for Google Antigravity quotas",
@@ -19,7 +33,7 @@
       "archived": false,
       "topics": [],
       "pushed_at": "2026-12-27T08:58:44Z",
-      "updated_at": "2026-12-27T08:58:44Z"
+      "updated_at": "2026-12-25T16:31:20Z"
     },
     {
       "name": "CCA201-ticket-booking-semaphore",
@@ -33,7 +47,7 @@
       "archived": false,
       "topics": [],
       "pushed_at": "2026-12-23T12:39:48Z",
-      "updated_at": "2026-12-23T12:39:48Z"
+      "updated_at": "2026-12-23T12:35:48Z"
     },
     {
       "name": "To-Do",
@@ -47,7 +61,7 @@
       "archived": false,
       "topics": [],
       "pushed_at": "2026-12-22T14:59:44Z",
-      "updated_at": "2026-12-22T14:59:44Z"
+      "updated_at": "2026-12-08T17:02:09Z"
     },
     {
       "name": "Obsidian-notes",
@@ -61,7 +75,7 @@
       "archived": false,
       "topics": [],
       "pushed_at": "2026-12-22T11:47:48Z",
-      "updated_at": "2026-12-22T11:47:48Z"
+      "updated_at": "2026-11-11T03:19:25Z"
     },
     {
       "name": "ezycyf4t2",
@@ -75,7 +89,7 @@
       "archived": false,
       "topics": [],
       "pushed_at": "2025-12-04T17:12:01Z",
-      "updated_at": "2025-12-04T17:12:01Z"
+      "updated_at": "2026-11-30T07:58:29Z"
     }
   ]
 }
