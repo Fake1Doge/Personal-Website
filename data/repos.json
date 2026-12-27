@@ -1,0 +1,81 @@
+{
+  "generated_at": "2026-12-27T09:38:00Z",
+  "profile": {
+    "login": "Fake1Doge",
+    "public_repos": 5,
+    "followers": 2,
+    "html_url": "https://github.com/Fake1Doge"
+  },
+  "repos": [
+    {
+      "name": "agy-quota-tray",
+      "description": "Lightweight Windows system tray monitor for Google Antigravity quotas",
+      "language": "Rust",
+      "html_url": "https://github.com/Fake1Doge/agy-quota-tray",
+      "homepage": null,
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "fork": false,
+      "archived": false,
+      "topics": [],
+      "pushed_at": "2026-12-27T08:58:44Z",
+      "updated_at": "2026-12-27T08:58:44Z"
+    },
+    {
+      "name": "CCA201-ticket-booking-semaphore",
+      "description": null,
+      "language": "Python",
+      "html_url": "https://github.com/Fake1Doge/CCA201-ticket-booking-semaphore",
+      "homepage": null,
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "fork": false,
+      "archived": false,
+      "topics": [],
+      "pushed_at": "2026-12-23T12:39:48Z",
+      "updated_at": "2026-12-23T12:39:48Z"
+    },
+    {
+      "name": "To-Do",
+      "description": null,
+      "language": "Rust",
+      "html_url": "https://github.com/Fake1Doge/To-Do",
+      "homepage": null,
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "fork": false,
+      "archived": false,
+      "topics": [],
+      "pushed_at": "2026-12-22T14:59:44Z",
+      "updated_at": "2026-12-22T14:59:44Z"
+    },
+    {
+      "name": "Obsidian-notes",
+      "description": null,
+      "language": "JavaScript",
+      "html_url": "https://github.com/Fake1Doge/Obsidian-notes",
+      "homepage": null,
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "fork": false,
+      "archived": false,
+      "topics": [],
+      "pushed_at": "2026-12-22T11:47:48Z",
+      "updated_at": "2026-12-22T11:47:48Z"
+    },
+    {
+      "name": "ezycyf4t2",
+      "description": null,
+      "language": "PHP",
+      "html_url": "https://github.com/Fake1Doge/ezycyf4t2",
+      "homepage": null,
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "fork": false,
+      "archived": false,
+      "topics": [],
+      "pushed_at": "2025-12-04T17:12:01Z",
+      "updated_at": "2025-12-04T17:12:01Z"
+    }
+  ]
+}

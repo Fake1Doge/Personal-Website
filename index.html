@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#03060c" />
+    <meta
+      name="description"
+      content="Fake1Doge — Developer & Builder. Interactive orbital telemetry portfolio showcasing Rust utilities, Python systems projects, and web experiments."
+    />
+    <title>Fake1Doge · Orbital Drift</title>
+
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23050911'/%3E%3Ccircle cx='16' cy='16' r='8' fill='none' stroke='%234fd1c5' stroke-width='2'/%3E%3Ccircle cx='22.5' cy='10.5' r='2.5' fill='%23f2a65a'/%3E%3C/svg%3E"
+    />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap"
+    />
+
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+        }
+      }
+    </script>
+
+    <link rel="stylesheet" href="css/styles.css" />
+  </head>
+  <body class="visor-on vista-pure">
+    <div id="scene-stage" aria-hidden="true">
+      <div class="stage-fallback">
+        <div class="fallback-stars fallback-stars-far"></div>
+        <div class="fallback-stars fallback-stars-near"></div>
+        <div class="fallback-glow"></div>
+        <div class="fallback-horizon"></div>
+      </div>
+      <canvas id="webgl-canvas"></canvas>
+      <div class="visor-frame">
+        <div class="visor-vignette"></div>
+        <div class="visor-glare"></div>
+        <div class="visor-rim visor-rim-top"></div>
+        <div class="visor-rim visor-rim-bottom"></div>
+      </div>
+    </div>
+
+    <header class="top-chrome">
+      <div id="telemetry-readout" class="telemetry-readout" aria-label="Orbital telemetry">
+        <span id="telemetry-code" class="telemetry-code">00</span>
+        <span class="telemetry-sep" aria-hidden="true">/</span>
+        <span class="telemetry-item">
+          <span class="telemetry-label">ALT</span>
+          <span id="telemetry-alt" class="telemetry-value">408.2 KM</span>
+        </span>
+        <span class="telemetry-sep" aria-hidden="true">/</span>
+        <span class="telemetry-item">
+          <span class="telemetry-label">VEL</span>
+          <span id="telemetry-vel" class="telemetry-value">7.66 KM/S</span>
+        </span>
+      </div>
+
+      <div class="chrome-controls">
+        <button
+          id="ui-toggle"
+          class="chrome-btn"
+          type="button"
+          aria-pressed="true"
+          title="Toggle HUD visibility (H)"
+        >
+          <span class="chrome-dot" aria-hidden="true"></span>
+          <span id="ui-toggle-label">UI: ON</span>
+        </button>
+
+        <button
+          id="visor-toggle"
+          class="chrome-btn"
+          type="button"
+          aria-pressed="true"
+          title="Toggle visor optics"
+        >
+          <span class="chrome-dot" aria-hidden="true"></span>
+          <span id="visor-toggle-label">VISOR: ON</span>
+        </button>
+      </div>
+    </header>
+
+    <nav class="waypoint-rail" aria-label="Orbital waypoints">
+      <ol id="waypoint-rail-list" class="waypoint-rail-list"></ol>
+    </nav>
+
+    <nav class="mobile-waypoint-bar" aria-label="Orbital waypoints">
+      <div id="mobile-waypoint-list" class="mobile-waypoint-list"></div>
+    </nav>
+
+    <div id="scroll-cue" class="scroll-cue" aria-hidden="true">
+      <span class="scroll-cue-text">SCROLL TO UNDOCK</span>
+      <span class="scroll-cue-track">
+        <span class="scroll-cue-chevron"></span>
+      </span>
+    </div>
+
+    <main class="hud-layer">
+      <section
+        id="section-identity"
+        class="hud-section hud-section-left"
+        data-waypoint="identity"
+        aria-labelledby="identity-name"
+      >
+        <article class="hud-card">
+          <div class="card-eyebrow">01 // IDENTITY</div>
+
+          <div class="identity-header">
+            <h1 id="identity-name" class="identity-name">Fake1Doge</h1>
+            <p id="identity-role" class="identity-role">Developer &amp; Builder</p>
+          </div>
+
+          <div class="identity-meta">
+            <span class="status-pill">
+              <span class="status-dot" aria-hidden="true"></span>
+              <span id="identity-status">IN ORBIT · BUILDING</span>
+            </span>
+
+            <span class="clock-pill" aria-label="Local time">
+              <span id="live-clock" class="clock-time">--:--:--</span>
+              <span id="live-tz" class="clock-tz">UTC+8</span>
+            </span>
+          </div>
+
+          <div id="identity-bio" class="identity-bio"></div>
+
+          <div class="stats-grid" aria-label="GitHub profile metrics">
+            <div class="stat-cell">
+              <span id="stat-repos" class="stat-value">—</span>
+              <span class="stat-label">REPOS</span>
+            </div>
+            <div class="stat-cell">
+              <span id="stat-stars" class="stat-value">—</span>
+              <span class="stat-label">STARS</span>
+            </div>
+            <div class="stat-cell">
+              <span id="stat-followers" class="stat-value">—</span>
+              <span class="stat-label">FOLLOWERS</span>
+            </div>
+          </div>
+
+          <div class="focus-block">
+            <div class="sub-eyebrow">CURRENT FOCUS</div>
+            <ul id="identity-focus" class="focus-list"></ul>
+          </div>
+        </article>
+      </section>
+
+      <section
+        id="section-repos"
+        class="hud-section hud-section-left hud-section-wide"
+        data-waypoint="repos"
+        aria-labelledby="repos-heading"
+      >
+        <article class="hud-card hud-card-repos">
+          <div class="card-eyebrow">02 // REPOSITORIES</div>
+
+          <div class="repos-header">
+            <h2 id="repos-heading" class="section-title">Flight Log &amp; Builds</h2>
+            <div class="repos-status-group">
+              <span id="repos-sync-badge" class="sync-badge">SYNCING</span>
+              <button
+                id="repos-refresh-btn"
+                class="icon-btn"
+                type="button"
+                aria-label="Refresh repositories"
+                title="Refresh GitHub feed"
+              >
+                <svg
+                  class="refresh-icon"
+                  viewBox="0 0 20 20"
+                  width="14"
+                  height="14"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M16.5 10a6.5 6.5 0 1 1-1.9-4.6L17 7.8" />
+                  <path d="M17 3.8v4h-4" />
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="repos-controls">
+            <label class="search-field" for="repos-search">
+              <svg
+                class="search-icon"
+                viewBox="0 0 20 20"
+                width="14"
+                height="14"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                aria-hidden="true"
+              >
+                <circle cx="9" cy="9" r="5.5" />
+                <path d="M13.2 13.2 17 17" />
+              </svg>
+              <input
+                id="repos-search"
+                class="repos-search"
+                type="search"
+                placeholder="Search repos, languages, topics..."
+                autocomplete="off"
+                spellcheck="false"
+                aria-label="Search repositories"
+              />
+            </label>
+
+            <div class="sort-group" role="group" aria-label="Sort repositories">
+              <button
+                class="sort-btn active"
+                type="button"
+                data-sort="updated"
+                aria-pressed="true"
+              >
+                Recent
+              </button>
+              <button
+                class="sort-btn"
+                type="button"
+                data-sort="stars"
+                aria-pressed="false"
+              >
+                Stars
+              </button>
+            </div>
+          </div>
+
+          <div
+            id="repos-filters"
+            class="filter-bar"
+            role="group"
+            aria-label="Filter by language"
+          ></div>
+
+          <div
+            id="repos-list"
+            class="repos-list"
+            tabindex="0"
+            aria-live="polite"
+            aria-label="Repositories"
+          ></div>
+
+          <div class="repos-footer">
+            <span id="repos-count-label" class="repos-count">Loading telemetry...</span>
+            <a
+              id="repos-profile-link"
+              class="card-link"
+              href="https://github.com/Fake1Doge"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              GitHub Profile ↗
+            </a>
+          </div>
+        </article>
+      </section>
+
+      <section
+        id="section-comms"
+        class="hud-section hud-section-right"
+        data-waypoint="comms"
+        aria-labelledby="comms-heading"
+      >
+        <article class="hud-card hud-card-comms">
+          <div class="card-eyebrow">03 // COMMS</div>
+
+          <h2 id="comms-heading" class="section-title">Open Channel</h2>
+          <p id="comms-lead" class="comms-lead"></p>
+
+          <div id="comms-links" class="comms-links"></div>
+
+          <div class="comms-footer">
+            <span id="footer-copy" class="footer-copy">ORBITAL DRIFT · FAKE1DOGE</span>
+            <button id="back-to-dock-btn" class="dock-btn" type="button">
+              ↑ Return to Dock
+            </button>
+          </div>
+        </article>
+      </section>
+    </main>
+
+    <div id="scroll-spacer" aria-hidden="true"></div>
+
+    <noscript>
+      <div class="noscript-banner">
+        <p class="noscript-eyebrow">TELEMETRY OFFLINE</p>
+        <h1>Fake1Doge · Orbital Drift</h1>
+        <p>
+          Enable JavaScript to launch the interactive 3D orbital portfolio, or visit
+          Fake1Doge directly on GitHub.
+        </p>
+        <a
+          class="noscript-link"
+          href="https://github.com/Fake1Doge"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          github.com/Fake1Doge ↗
+        </a>
+      </div>
+    </noscript>
+
+    <script type="module" src="js/main.js"></script>
+  </body>
+</html>
