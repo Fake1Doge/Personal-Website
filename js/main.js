@@ -29,16 +29,12 @@ function smootherstep(t) {
   return x * x * x * (x * (x * 6 - 15) + 10);
 }
 
-function easeInOutQuart(t) {
+function easeInOutSineCubic(t) {
   const x = clamp01(t);
-  return x < 0.5 ? 8 * x * x * x * x : 1 - Math.pow(-2 * x + 2, 4) / 2;
-}
-
-function easeInOutQuint(t) {
-  const x = clamp01(t);
-  return x < 0.5
-    ? 16 * x * x * x * x * x
-    : 1 - Math.pow(-2 * x + 2, 5) / 2;
+  const sine = 0.5 - 0.5 * Math.cos(Math.PI * x);
+  const cubic =
+    x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+  return 0.5 * (sine + cubic);
 }
 
 function readStoredBool(key, defaultValue) {
@@ -210,7 +206,6 @@ function bootstrap() {
   let reducedMotion = reducedMotionQuery.matches;
   reducedMotionQuery.addEventListener?.("change", (event) => {
     reducedMotion = event.matches;
-    if (reducedMotion) cancelSettle();
   });
 
   const mobileLayoutQuery = window.matchMedia("(max-width: 900px)");
@@ -583,24 +578,16 @@ function bootstrap() {
     const targetY = clampedGoal * maxScroll;
     if (Math.abs(targetY - startY) < 1) return;
 
-    if (reducedMotion) {
-      lastProgrammaticY = targetY;
-      window.scrollTo({ top: targetY, behavior: "instant" });
-      currentScrollY = targetY;
-      virtualScrollY = targetY;
-      targetProgress = clampedGoal;
-      smoothProgress = clampedGoal;
-      return;
-    }
-
     const deltaProgress = Math.abs(targetY - startY) / maxScroll;
     activeTransition = {
       startY,
       targetY,
-      startTime: performance.now(),
-      duration: Math.min(760, Math.max(420, 360 + deltaProgress * 1800)),
-      easing: easeInOutQuart,
+      startTime: null,
+      duration: Math.min(820, Math.max(460, 380 + deltaProgress * 1900)),
+      easing: easeInOutSineCubic,
       isExplicitJump: false,
+      fromWaypointId: null,
+      toWaypointId: null,
     };
   }
 
@@ -618,34 +605,33 @@ function bootstrap() {
       return;
     }
 
-    if (reducedMotion) {
-      lastProgrammaticY = targetY;
-      window.scrollTo({ top: targetY, behavior: "instant" });
-      currentScrollY = targetY;
-      virtualScrollY = targetY;
-      smoothProgress = clampedGoal;
-      return;
-    }
-
     const deltaProgress = Math.abs(targetY - startY) / maxScroll;
+    const fromWaypointId =
+      findNearestWaypoint(startY / maxScroll, waypoints)?.id ?? null;
+    const toWaypointId =
+      findNearestWaypoint(clampedGoal, waypoints)?.id ?? null;
+
     activeTransition = {
       startY,
       targetY,
-      startTime: performance.now(),
-      duration: Math.min(1550, Math.max(760, 600 + deltaProgress * 1000)),
-      easing: easeInOutQuint,
+      startTime: null,
+      duration:
+        Math.min(2450, Math.max(1250, 820 + deltaProgress * 1650)) *
+        (reducedMotion ? 0.8 : 1),
+      easing: easeInOutSineCubic,
       isExplicitJump: true,
+      fromWaypointId,
+      toWaypointId,
     };
   }
 
   function scheduleWaypointSettle() {
-    if (reducedMotion) return;
     if (settleTimer !== null) {
       window.clearTimeout(settleTimer);
     }
     settleTimer = window.setTimeout(() => {
       settleTimer = null;
-      if (reducedMotion || activeTransition) return;
+      if (activeTransition) return;
       if (Math.abs(virtualScrollY - currentScrollY) >= 2.0) return;
       const maxScroll = getMaxScroll();
       const currentProgress = clamp01(window.scrollY / maxScroll);
@@ -680,11 +666,6 @@ function bootstrap() {
       }
     }
 
-    if (reducedMotion) {
-      cancelSettle({ syncScroll: true });
-      return;
-    }
-
     event.preventDefault();
 
     if (settleTimer !== null) {
@@ -708,7 +689,7 @@ function bootstrap() {
     if (rawDelta === 0) return;
 
     const boost =
-      event.deltaMode === 1 || Math.abs(rawDelta) >= 48 ? 2.15 : 1.35;
+      event.deltaMode === 1 || Math.abs(rawDelta) >= 48 ? 2.4 : 1.45;
     const maxStep = window.innerHeight * 0.85;
     const step = clamp(rawDelta * boost, -maxStep, maxStep);
     const maxScroll = getMaxScroll();
@@ -926,8 +907,15 @@ function bootstrap() {
     }
 
     // Section card opacity, vertical parallax lift, and interactivity.
+    const suppressIntermediate = Boolean(activeTransition?.isExplicitJump);
     for (const item of sectionStates) {
-      const rawOpacity = computeSectionOpacity(progress, item.wp);
+      const isIntermediate =
+        suppressIntermediate &&
+        item.wp.id !== activeTransition.fromWaypointId &&
+        item.wp.id !== activeTransition.toWaypointId;
+      const rawOpacity = isIntermediate
+        ? 0
+        : computeSectionOpacity(progress, item.wp);
       const opacity = Math.round(rawOpacity * 1000) / 1000;
       if (opacity === item.lastOpacity) continue;
       item.lastOpacity = opacity;
@@ -961,10 +949,13 @@ function bootstrap() {
     lastFrameTime = now;
     const maxScroll = getMaxScroll();
 
-    let progressRate = 11.5;
+    let isDirectFlight = false;
 
     if (activeTransition) {
-      const elapsed = now - activeTransition.startTime;
+      if (activeTransition.startTime === null) {
+        activeTransition.startTime = now;
+      }
+      const elapsed = Math.max(0, now - activeTransition.startTime);
       const t = clamp01(elapsed / activeTransition.duration);
       const eased = activeTransition.easing(t);
       const nextY =
@@ -976,15 +967,18 @@ function bootstrap() {
       lastProgrammaticY = nextY;
       window.scrollTo({ top: nextY, behavior: "instant" });
       targetProgress = clamp01(nextY / maxScroll);
-      progressRate = activeTransition.isExplicitJump ? 18 : 11.5;
+      if (activeTransition.isExplicitJump) {
+        isDirectFlight = true;
+        smoothProgress = targetProgress;
+      }
       if (t >= 1) {
         smoothProgress = targetProgress;
         activeTransition = null;
       }
-    } else if (!reducedMotion) {
+    } else {
       if (Math.abs(virtualScrollY - currentScrollY) > 0.25) {
         currentScrollY +=
-          (virtualScrollY - currentScrollY) * (1 - Math.exp(-dt * 6.8));
+          (virtualScrollY - currentScrollY) * (1 - Math.exp(-dt * 5.8));
         currentScrollY = clamp(currentScrollY, 0, maxScroll);
         lastProgrammaticY = currentScrollY;
         window.scrollTo({ top: currentScrollY, behavior: "instant" });
@@ -999,10 +993,12 @@ function bootstrap() {
       }
     }
 
-    const damp = reducedMotion ? 1 : 1 - Math.exp(-dt * progressRate);
-    smoothProgress += (targetProgress - smoothProgress) * damp;
-    if (Math.abs(targetProgress - smoothProgress) < 0.00015) {
-      smoothProgress = targetProgress;
+    if (!isDirectFlight) {
+      const damp = 1 - Math.exp(-dt * 12.0);
+      smoothProgress += (targetProgress - smoothProgress) * damp;
+      if (Math.abs(targetProgress - smoothProgress) < 0.00015) {
+        smoothProgress = targetProgress;
+      }
     }
 
     sceneController?.setProgress?.(smoothProgress);
