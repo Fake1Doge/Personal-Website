@@ -654,16 +654,27 @@ function bootstrap() {
     // Allow browser pinch-to-zoom gestures untouched.
     if (event.ctrlKey || event.metaKey) return;
 
-    // Preserve native scrolling inside #repos-list unless at its top/bottom edge.
+    // Lock wheel scrolling inside #repos-list so repos never move the spaceship.
     const reposList = event.target?.closest?.("#repos-list");
-    if (reposList && reposList.scrollHeight > reposList.clientHeight + 1) {
-      const atTop = reposList.scrollTop <= 1;
+    if (reposList) {
+      if (settleTimer !== null) {
+        window.clearTimeout(settleTimer);
+        settleTimer = null;
+      }
+      pendingSettleAfterGlide = false;
+      const canScrollList = reposList.scrollHeight > reposList.clientHeight + 1;
+      const atTop = reposList.scrollTop <= 0;
       const atBottom =
         reposList.scrollTop + reposList.clientHeight >=
         reposList.scrollHeight - 1;
-      if ((event.deltaY < 0 && !atTop) || (event.deltaY > 0 && !atBottom)) {
-        return;
+      if (
+        !canScrollList ||
+        (event.deltaY < 0 && atTop) ||
+        (event.deltaY > 0 && atBottom)
+      ) {
+        event.preventDefault();
       }
+      return;
     }
 
     event.preventDefault();

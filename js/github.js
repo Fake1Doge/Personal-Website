@@ -160,19 +160,21 @@ function bindScrollIsolation(listEl) {
   listEl.addEventListener(
     "wheel",
     (event) => {
-      if (listEl.scrollHeight <= listEl.clientHeight + 1) return;
       const deltaY = event.deltaY;
-      if (deltaY === 0) return;
-
-      const atTop = listEl.scrollTop <= 1;
+      const canScrollList = listEl.scrollHeight > listEl.clientHeight + 1;
+      const atTop = listEl.scrollTop <= 0;
       const atBottom =
         listEl.scrollTop + listEl.clientHeight >= listEl.scrollHeight - 1;
 
-      if ((deltaY > 0 && !atBottom) || (deltaY < 0 && !atTop)) {
-        event.stopPropagation();
+      if (
+        !canScrollList ||
+        (deltaY < 0 && atTop) ||
+        (deltaY > 0 && atBottom)
+      ) {
+        event.preventDefault();
       }
     },
-    { passive: true }
+    { passive: false }
   );
 
   let touchStartY = 0;
@@ -190,25 +192,21 @@ function bindScrollIsolation(listEl) {
   listEl.addEventListener(
     "touchmove",
     (event) => {
-      if (
-        event.touches.length !== 1 ||
-        listEl.scrollHeight <= listEl.clientHeight + 1
-      ) {
-        return;
-      }
+      if (event.touches.length !== 1) return;
+
       const currentY = event.touches[0].clientY;
       const dy = touchStartY - currentY;
-      if (Math.abs(dy) < 2) return;
-
-      const atTop = listEl.scrollTop <= 1;
+      const canScrollList = listEl.scrollHeight > listEl.clientHeight + 1;
+      const atTop = listEl.scrollTop <= 0;
       const atBottom =
         listEl.scrollTop + listEl.clientHeight >= listEl.scrollHeight - 1;
 
-      if ((dy > 0 && !atBottom) || (dy < 0 && !atTop)) {
-        event.stopPropagation();
+      if (!canScrollList || (dy < 0 && atTop) || (dy > 0 && atBottom)) {
+        event.preventDefault();
       }
+      event.stopPropagation();
     },
-    { passive: true }
+    { passive: false }
   );
 }
 
