@@ -187,6 +187,7 @@ function bootstrap() {
   const body = document.body;
   const stageEl = document.getElementById("scene-stage");
   const canvasEl = document.getElementById("webgl-canvas");
+  const bootScreenEl = document.getElementById("boot-screen");
 
   const telemetryCodeEl = document.getElementById("telemetry-code");
   const telemetryAltEl = document.getElementById("telemetry-alt");
@@ -1036,34 +1037,69 @@ function bootstrap() {
   updateHudForProgress(smoothProgress);
   initGitHubRepos(SITE_CONFIG);
 
+  // Boot overlay fade controller (idempotent with 4.5s fail-safe).
+  let bootFinished = false;
+  let bootTimeout = null;
+
+  function finishBoot({ webgl = false } = {}) {
+    if (webgl) {
+      stageEl?.classList.add("webgl-ready");
+    }
+    if (bootFinished) return;
+    bootFinished = true;
+    if (bootTimeout !== null) {
+      window.clearTimeout(bootTimeout);
+      bootTimeout = null;
+    }
+    window.requestAnimationFrame(() => {
+      body.classList.remove("is-booting");
+      bootScreenEl?.setAttribute("aria-hidden", "true");
+    });
+  }
+
+  bootTimeout = window.setTimeout(() => {
+    finishBoot({ webgl: false });
+  }, 4500);
+
   // Initialize WebGL orbital scene (non-blocking fallback if unsupported).
   if (canvasEl) {
     initOrbitalScene(canvasEl, SITE_CONFIG.timeline, {
       onReady: () => {
-        stageEl?.classList.add("webgl-ready");
+        finishBoot({ webgl: true });
       },
       onError: (err) => {
         console.warn("Orbital WebGL scene unavailable; using CSS fallback.", err);
+        finishBoot({ webgl: false });
       },
       onAtmosphere: (state) => {
         applyAtmosphere(state || {});
       },
     })
       .then((controller) => {
-        if (!controller) return;
+        if (!controller) {
+          finishBoot({ webgl: false });
+          return;
+        }
         sceneController = controller;
         sceneController.setVisorEnabled?.(visorEnabled);
         sceneController.setProgress?.(smoothProgress);
       })
       .catch((err) => {
         console.warn("Failed to initialize orbital scene.", err);
+        finishBoot({ webgl: false });
       });
+  } else {
+    finishBoot({ webgl: false });
   }
 
   rafId = window.requestAnimationFrame(tick);
 
   window.addEventListener("pagehide", () => {
     window.clearInterval(clockInterval);
+    if (bootTimeout !== null) {
+      window.clearTimeout(bootTimeout);
+      bootTimeout = null;
+    }
     if (rafId !== null) window.cancelAnimationFrame(rafId);
     cancelSettle();
     sceneController?.dispose?.();

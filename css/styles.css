@@ -99,6 +99,12 @@ input:focus-visible,
   width: 100%;
   height: 100%;
   display: block;
+  opacity: 0;
+  transition: opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#scene-stage.webgl-ready #webgl-canvas {
+  opacity: 1;
 }
 
 .stage-fallback {
@@ -167,6 +173,8 @@ input:focus-visible,
     transparent 68%
   );
   filter: blur(22px);
+  opacity: 1;
+  transition: opacity 0.55s ease;
 }
 
 .fallback-horizon {
@@ -189,6 +197,168 @@ input:focus-visible,
     inset 0 2px 32px rgba(79, 209, 197, 0.35),
     0 -2px 26px rgba(79, 209, 197, 0.18),
     0 -14px 68px rgba(45, 95, 145, 0.2);
+  opacity: 1;
+  transition: opacity 0.55s ease;
+}
+
+body.is-booting .fallback-glow,
+body.is-booting .fallback-horizon {
+  opacity: 0;
+}
+
+/* ==========================================================================
+   Retro-NASA Orbital Boot Screen
+   ========================================================================== */
+
+.boot-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.42s ease, visibility 0.42s ease;
+}
+
+body.is-booting .boot-screen {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.boot-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  text-align: center;
+  max-width: 300px;
+}
+
+.boot-reticle {
+  width: 88px;
+  height: 88px;
+  display: grid;
+  place-items: center;
+  filter: drop-shadow(0 0 18px rgba(79, 209, 197, 0.22));
+}
+
+.boot-reticle-svg {
+  display: block;
+  overflow: visible;
+}
+
+.boot-ring-outer {
+  transform-origin: 44px 44px;
+  animation: boot-spin-reverse 22s linear infinite;
+}
+
+.boot-ring-arc {
+  transform-origin: 44px 44px;
+  animation: boot-spin 2.8s linear infinite;
+}
+
+.boot-core-dot {
+  transform-origin: 44px 44px;
+  animation: boot-pulse 1.8s ease-in-out infinite;
+}
+
+.boot-label {
+  margin: 2px 0 0;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--text-primary);
+  text-shadow: 0 2px 14px rgba(3, 6, 12, 0.92);
+}
+
+.boot-scan-track {
+  position: relative;
+  width: 196px;
+  height: 2px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(79, 209, 197, 0.16);
+  box-shadow: inset 0 0 0 1px rgba(79, 209, 197, 0.12);
+}
+
+.boot-scan-bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 46%;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(79, 209, 197, 0.9) 48%,
+    rgba(242, 166, 90, 0.85) 78%,
+    transparent
+  );
+  animation: boot-scan 1.65s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+
+.boot-sublabel {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+@keyframes boot-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes boot-spin-reverse {
+  to {
+    transform: rotate(-360deg);
+  }
+}
+
+@keyframes boot-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.18);
+  }
+}
+
+@keyframes boot-scan {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(230%);
+  }
+}
+
+/* Gate HUD & chrome until orbital boot completes */
+body.is-booting .top-chrome,
+body.is-booting .waypoint-rail,
+body.is-booting .mobile-waypoint-bar,
+body.is-booting .scroll-cue,
+body.is-booting .hud-layer {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+body.is-booting .chrome-btn,
+body.is-booting .telemetry-readout {
+  pointer-events: none !important;
 }
 
 /* Subtle CSS visor framing layer paired with the WebGL visor shader */
@@ -282,6 +452,8 @@ body.visor-off .visor-frame {
   justify-content: space-between;
   gap: 12px;
   pointer-events: none;
+  opacity: 1;
+  transition: opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .telemetry-readout,
@@ -394,7 +566,7 @@ body.visor-off .visor-frame {
   transform: translateY(-50%);
   z-index: 35;
   pointer-events: auto;
-  transition: opacity 0.35s ease;
+  transition: opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .waypoint-rail-list {
@@ -539,7 +711,7 @@ body.visor-off .visor-frame {
   box-shadow:
     0 12px 32px rgba(0, 0, 0, 0.5),
     inset 0 1px 0 rgba(255, 255, 255, 0.06);
-  transition: opacity 0.35s ease;
+  transition: opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .mobile-waypoint-list {
@@ -604,7 +776,7 @@ body.visor-off .visor-frame {
   gap: 8px;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.45s ease, transform 0.45s ease;
+  transition: opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1), transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 body.vista-pure .scroll-cue {
@@ -693,7 +865,7 @@ body.ui-hidden .chrome-btn:focus-visible {
   inset: 0;
   z-index: 20;
   pointer-events: none;
-  transition: opacity 0.35s ease;
+  transition: opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .hud-section {
@@ -1862,7 +2034,15 @@ a.comms-link:hover,
   .scroll-cue-chevron,
   .status-dot,
   .is-spinning,
-  .is-spinning .refresh-icon {
+  .is-spinning .refresh-icon,
+  .boot-ring-outer,
+  .boot-ring-arc,
+  .boot-core-dot,
+  .boot-scan-bar {
     animation: none !important;
+  }
+
+  .boot-scan-bar {
+    transform: translateX(60%);
   }
 }
